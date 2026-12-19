@@ -4,6 +4,8 @@ A Roblox Studio lobby blockout and server-side foundation based on the supplied 
 
 ## Install in Studio
 
+**Command Bar (quick setup):** Open a place in Roblox Studio, stop Play mode, then enable **View → Command Bar**. Copy the entire `tools/InstallLobby.command.lua` file, paste it into the Command Bar, and run it. It creates all folders and scripts with their source. Press Play to generate the temporary lobby world. The installer checks for existing target scripts and cancels before making changes rather than overwriting them; remove those scripts manually if you want a fresh install. Existing unrelated objects are preserved. The installer is a snapshot of the source files; update it whenever the source changes.
+
 **With Rojo:** Run `rojo serve default.project.json` from this folder and connect using the Rojo Studio plugin. Alternatively, build a place with `rojo build default.project.json -o Lobby.rbxlx` and open it in Studio. This project maps only the two folders shown below; use a new place or merge carefully into an existing one.
 
 **Without Rojo:** Create the following instances and paste each file's contents into the corresponding script. Names and hierarchy matter.
@@ -13,6 +15,12 @@ ReplicatedStorage
   Lobby (Folder)
     LobbyConfig (ModuleScript)
     UnitData (ModuleScript)
+    UnitClassifications (ModuleScript)
+    Units (Folder)
+      Rarities (ModuleScript)
+      StatTiers (ModuleScript)
+      Definitions (Folder)
+        TrainingFighter (ModuleScript)
 ServerScriptService
   Lobby (Folder)
     Bootstrap (Script)          <- Bootstrap.server.lua
@@ -34,4 +42,18 @@ See `tests/StudioChecklist.md` for a manual smoke test. Roblox Studio is require
 
 ## Temporary unit data
 
-`ReplicatedStorage.Lobby.UnitData` contains one placeholder catalog entry, `TrainingFighter`: an F-rank DPS unit with Single Hit attacks. Its damage, range, and SPA use the design document's example; its placement cost is provisional. Access it with `require(ReplicatedStorage.Lobby.UnitData).TrainingFighter`. This is shared reference data only: it does not grant the unit to players, save inventory, summon, or implement combat. Treat server-owned copies or validation as authoritative when those systems are added.
+`ReplicatedStorage.Lobby.UnitData` contains one placeholder catalog entry, `TrainingFighter`: a Common-rarity DPS unit with Single Hit attacks. Its damage, range, and SPA use the design document's example; its placement cost is provisional. Access it with `require(ReplicatedStorage.Lobby.UnitData).TrainingFighter`. This is shared reference data only: it does not grant the unit to players, save inventory, summon, or implement combat. Treat server-owned copies or validation as authoritative when those systems are added.
+
+### Rarity and stat tiers
+
+Unit rarity and stat tier are separate: rarity is Common, Uncommon, Rare, Epic, Legendary, Mythic, or Omega; stat tier is F through S. `UnitClassifications` lists both in ascending order. `UnitData` contains a unit's rarity and base stats, not a fixed stat tier: a future summon should assign a stat tier to the individual summoned copy, independently of its rarity. The tier is intended to affect all applicable stats, including stats added later; derived values such as DPS should be recalculated from the resulting stats. Lower SPA means faster attacks, so stat scaling must account for stat direction rather than blindly multiplying everything upward.
+
+Summoning, tier probabilities and exact per-stat scaling are not implemented or specified here. No tier is rolled or applied yet.
+
+## Module layout
+
+Keep features in ModuleScripts and use the bootstrap Script only to start them. `UnitData` and `UnitClassifications` are stable entry points; their individual definitions and ordered classification lists live in the `Units` subfolder. To add a unit, create a ModuleScript under `Units/Definitions` and register it in `UnitData`. Keep server-only logic in `ServerScriptService/Lobby`; share only non-secret definitions via `ReplicatedStorage`. These lists are reference data, not authoritative client input.
+
+## Existing Studio PlayerList
+
+For the supplied PlayerList system, see `integrations/PlayerList/README.md` and `tools/UpdatePlayerList.command.lua`. This is an integration for an existing Studio GUI and scripts, not a full export of that system.
