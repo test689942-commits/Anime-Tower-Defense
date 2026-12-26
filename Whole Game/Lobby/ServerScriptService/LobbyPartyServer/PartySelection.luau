@@ -41,7 +41,9 @@ function PartySelection.Validate(config, selection)
 			TraitTokens = reward.TraitTokens,
 		},
 		PreviewOnly = true,
-		LaunchAvailable = false,
+		LaunchAvailable = mode == "Story"
+			and selectedMap.Id == "Chapter1"
+			and difficulty == "Normal",
 	}
 end
 

@@ -1,6 +1,8 @@
 --// Configuration \\--
 
 return {
+	LobbyPlaceId = 110906534535723,
+	GamePlaceId = 87309381238658,
 	Maps = {
 		{ Id = "Chapter1", Name = "Chapter 1", Modes = { Story = true, Infinite = true } },
 		{ Id = "Chapter2", Name = "Chapter 2", Modes = { Story = true, Infinite = true } },

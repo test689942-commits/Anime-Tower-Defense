@@ -13,14 +13,16 @@ local EnemyRoute = require(ReplicatedStorage:WaitForChild("EnemyRoute"))
 local rng = Random.new()
 
 local enemies = ReplicatedStorage:WaitForChild("Enemies")
-local waypoints = workspace:WaitForChild("Paths"):WaitForChild("1")
+local map = workspace:WaitForChild("Map")
+local paths = map:WaitForChild("Paths")
+local waypoints = paths:WaitForChild("1")
 
 local corners = EnemyRoute.GetCorners(waypoints)
 local route = EnemyRoute.Build(corners)
 
 local branchCorners = {
-	EnemyRoute.GetCorners(workspace.Paths:WaitForChild("2"), false, waypoints),
-	EnemyRoute.GetCorners(workspace.Paths:WaitForChild("2"), true, waypoints),
+	EnemyRoute.GetCorners(paths:WaitForChild("2"), false, waypoints),
+	EnemyRoute.GetCorners(paths:WaitForChild("2"), true, waypoints),
 }
 
 local routes = {
@@ -35,35 +37,27 @@ local SECOND_PATH_DELAY = 60
 
 local START_DELAY = 0
 
--- Time between individual enemy spawns
 local SPAWN_INTERVAL = 0.23
 
--- Side-to-side spread
 local SWARM_WIDTH = 1.2
 
--- Small random variation in starting distance
 local DISTANCE_VARIATION = 0.8
 
--- Enemy settings
 local SWARM = {
 	Name = "Enemie",
 	Speed = 4,
 	WalkAnimation = "rbxassetid://180426354",
 }
 
--- How often a new boss can show up, picked randomly each time
 local BOSS_MIN_INTERVAL = 25
 local BOSS_MAX_INTERVAL = 45
 
--- Boss settings
 local BOSS = {
 	Name = "Queen Ghoul",
 	Speed = 2.75,
 	WalkAnimation = "",
 }
 
--- Enemies get their own collision group so the player can walk straight
--- through them instead of bumping into them
 local ENEMY_COLLISION_GROUP = "Enemies"
 
 local groupRegistered = pcall(function()
@@ -78,9 +72,6 @@ PhysicsService:CollisionGroupSetCollidable(ENEMY_COLLISION_GROUP, "Default", fal
 
 --// Boss Asset Preloading \\--
 
--- The boss' mesh/texture assets can cause a hitch the first time it ever
--- shows up in a client, so collect its asset ids and get clients to start
--- downloading them as soon as they join instead of exactly when it spawns
 local bossTemplate = enemies:WaitForChild(BOSS.Name)
 
 local function collectAssetIds(model)
@@ -274,13 +265,11 @@ end
 local function runSwarm(pathChoices)
 	while true do
 
-		-- Random sideways position
 		local lateral = rng:NextNumber(
 			-SWARM_WIDTH / 2,
 			SWARM_WIDTH / 2
 		)
 
-		-- Tiny variation in front-to-back position
 		local distanceOffset = rng:NextNumber(
 			0,
 			DISTANCE_VARIATION
@@ -292,7 +281,6 @@ local function runSwarm(pathChoices)
 
 		task.delay(travelTime, model.Destroy, model)
 
-		-- Short spacing between individual spawns
 		task.wait(SPAWN_INTERVAL)
 	end
 end
@@ -303,14 +291,12 @@ local function runBoss()
 	while true do
 		task.wait(rng:NextNumber(BOSS_MIN_INTERVAL, BOSS_MAX_INTERVAL))
 
-		-- Boss walks straight down the middle of the path
 		spawnBoss()
 
 		local travelTime = route.Length / BOSS.Speed
 
 		task.delay(travelTime, despawnBoss)
 
-		-- Wait for this boss to finish its walk before another can spawn
 		task.wait(travelTime)
 	end
 end
@@ -359,7 +345,8 @@ end
 
 --// Start Button \\--
 
-local pathVisualizer = workspace:WaitForChild("PathVisualizer")
+local pathVisualizer = ReplicatedStorage:FindFirstChild("PathVisualizer")
+	or workspace:WaitForChild("PathVisualizer")
 pathVisualizer.Parent = ReplicatedStorage
 
 local startWaves = Instance.new("RemoteEvent")

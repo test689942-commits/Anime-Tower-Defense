@@ -1,7 +1,10 @@
 --// Setup \\--
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
 local Notifications = require(script.Parent:WaitForChild("Notifications"))
+local LoadingScreen = require(script.Parent:WaitForChild("Teleport"):WaitForChild("LoadingScreen"))
 local PartyController = {}
 
 --// Helpers \\--
@@ -186,11 +189,12 @@ function PartyController.Start(frames, navigation)
 		end)
 	end
 
+	local activeLaunch
 	for category, options in pairs(controls) do
 		for value, control in pairs(options) do
 			local field, choice = category, value
 			connect(control, function()
-				if not current then
+				if not current or activeLaunch then
 					return
 				end
 				local candidate = copy(desired or current)
@@ -208,11 +212,89 @@ function PartyController.Start(frames, navigation)
 			end
 		end)
 	end
+	local function finishLaunch(launch, message)
+		if activeLaunch ~= launch or launch.Finishing then
+			return
+		end
+		launch.Finishing = true
+		if launch.Finish then
+			local ok, problem = pcall(launch.Finish)
+			if not ok then
+				warn("Could not close loading screen: " .. tostring(problem))
+			end
+		end
+		if activeLaunch == launch then
+			activeLaunch = nil
+		end
+		if message then
+			Notifications.Show(message)
+		end
+	end
+
+	TeleportService.TeleportInitFailed:Connect(function(player, _result, _message, placeId, options)
+		local launch = activeLaunch
+		if player ~= Players.LocalPlayer or placeId ~= 87309381238658 or not launch then
+			return
+		end
+		local failureId
+		if options then
+			local ok, data = pcall(options.GetTeleportData, options)
+			if ok and type(data) == "table" and type(data.LaunchId) == "string" then
+				failureId = data.LaunchId
+			end
+		end
+		if failureId and not launch.Id then
+			launch.PendingFailure = failureId
+			return
+		end
+		if not failureId or failureId == launch.Id then
+			task.spawn(finishLaunch, launch, "Could not start your match. Please try again.")
+		end
+	end)
+
 	connect(start, function()
-		Notifications.Show(
-			"Game area",
-			"The game area is not ready yet. Rewards shown are previews."
-		)
+		if activeLaunch then
+			return
+		end
+		if sending or pending or not current then
+			Notifications.Show("Please wait for your selection to finish updating.")
+			return
+		end
+		if not current.LaunchAvailable then
+			Notifications.Show("Only Chapter 1, Story, Normal is available for testing.")
+			return
+		end
+		local launch = {}
+		activeLaunch = launch
+		task.spawn(function()
+			local ok, finish = pcall(LoadingScreen.Show, "Play")
+			if not ok or type(finish) ~= "function" then
+				warn("Cannot show loading screen: " .. tostring(finish))
+				finishLaunch(launch, "Could not open the loading screen.")
+				return
+			end
+			if activeLaunch ~= launch or launch.Finishing then
+				pcall(finish)
+				return
+			end
+			launch.Finish = finish
+			task.delay(20, function()
+				finishLaunch(launch, "Match launch timed out. Please try again.")
+			end)
+			local sent, response = pcall(remote.InvokeServer, remote, "Start")
+			if not sent or type(response) ~= "table" or not response.Ok then
+				finishLaunch(
+					launch,
+					sent and type(response) == "table" and response.Error
+						or "Could not start your match."
+				)
+				return
+			end
+			launch.Id = response.LaunchId
+			if launch.PendingFailure and launch.PendingFailure == launch.Id then
+				finishLaunch(launch, "Could not start your match. Please try again.")
+			end
+		end)
 	end)
 
 	for attempt = 1, 3 do

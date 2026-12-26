@@ -2,7 +2,7 @@
 
 local activeEnemies = workspace:WaitForChild("ActiveEnemies")
 
-local path = workspace:WaitForChild("Path")
+local path = workspace:WaitForChild("Map"):WaitForChild("Path")
 local mainEffect = path:WaitForChild("Entrance"):WaitForChild("SpawnEffect")
 local branchEffect = path:WaitForChild("SecondPath"):WaitForChild("Entrance"):WaitForChild("SpawnEffect")
 
