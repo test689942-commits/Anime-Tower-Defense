@@ -14,7 +14,7 @@ local function setSize(attachment, range)
 		return false
 	end
 	circle.Size = NumberSequence.new(range + 1)
-	outline.Size = NumberSequence.new(range + 0.2)
+	outline.Size = NumberSequence.new(range + 0.1)
 	circle.Enabled = true
 	outline.Enabled = true
 	return true
@@ -58,6 +58,10 @@ function RangeVisuals.new()
 			part:Destroy()
 			return
 		end
+		if maxRange - current <= 0.5 then
+			maxAttachment:Destroy()
+		end
+
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanTouch = false

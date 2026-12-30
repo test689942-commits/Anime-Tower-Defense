@@ -63,6 +63,7 @@ local function createCircle(state, shape, radius)
 		return nil
 	end
 	preparePart(visual)
+	visual.Size = Vector3.new(radius * 2, visual.Size.Y, radius * 2)
 	for _, item in ipairs(centre:GetDescendants()) do
 		if item:IsA("ParticleEmitter") then
 			item.Size = resize(item.Size, radius * 2, item.Name == "Range")
@@ -118,7 +119,7 @@ local function build(state, shape, radius, width)
 	state.Shape, state.Radius, state.Width = shape, radius, width
 	state.Centre, state.Endpoint, state.CentreEndpoint, state.First, state.Last, state.Arrow = nil, nil, nil, nil, nil, nil
 	local visual
-	if shape == "Circle" or shape == "FullAoE" then
+	if shape == "Circle" then
 		visual = createCircle(state, shape, radius)
 	elseif shape == "Line" then
 		visual = createLine(state, width)

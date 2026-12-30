@@ -6,6 +6,7 @@ local function part()
 	for _, name in ipairs({"Range", "Max Range"}) do
 		local a = {children = {}}
 		function a:IsA(class) return class == "Attachment" end
+		function a:Destroy() self.destroyed = true; p.children[name] = nil end
 		function a:FindFirstChild(child) return self.children[child] end
 		for _, child in ipairs({"Circle", "Thin Dotted Outline"}) do
 			local emitter = {Enabled = false}
@@ -32,9 +33,9 @@ local run = assert(loadstring(SOURCE)); setfenv(run, env)
 local controller = run().new()
 controller.Show(8, 30)
 assert(latest.children.Range.children.Circle.Size == 9)
-assert(latest.children.Range.children["Thin Dotted Outline"].Size == 8.2)
+assert(latest.children.Range.children["Thin Dotted Outline"].Size == 8.1)
 assert(latest.children["Max Range"].children.Circle.Size == 31)
-assert(latest.children["Max Range"].children["Thin Dotted Outline"].Size == 30.2)
+assert(latest.children["Max Range"].children["Thin Dotted Outline"].Size == 30.1)
 assert(latest.children.Range.children.Circle.Enabled and latest.children["Max Range"].children.Circle.Enabled)
 assert(not latest.CanCollide and not latest.CanQuery and not latest.CanTouch and latest.Anchored)
 controller.Update("point"); assert(latest.Parent == workspace.CurrentCamera)
@@ -42,6 +43,8 @@ controller.Update(nil); assert(latest.Parent == nil)
 controller.Update("point"); assert(latest.Parent == workspace.CurrentCamera)
 local previous = latest
 controller.Show(10, nil); assert(previous.destroyed)
-assert(latest.children["Max Range"].children.Circle.Size == 11)
+assert(latest.children["Max Range"] == nil)
+controller.Show(10, 10.5); assert(latest.children["Max Range"] == nil)
+controller.Show(10, 10.51); assert(latest.children["Max Range"] ~= nil)
 controller.Hide(); assert(latest.destroyed)
 controller.Show(-1, 30); controller.Hide()
