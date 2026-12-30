@@ -268,7 +268,7 @@ end
 local swarmTemplate = enemies:WaitForChild(SWARM.Name)
 local angelTemplate = enemies:WaitForChild("Angel Fly")
 local whaleTemplate = enemies:WaitForChild("Island Whale")
-local AIR_HEIGHT = 4
+local AIR_HEIGHT = 2
 
 local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, health)
 	local pathRoute = routes[pathIndex]

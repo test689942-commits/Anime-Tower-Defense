@@ -4,7 +4,7 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'Whole Game/Game/ServerScriptService/EnemySpawner.legacy.luau').read_text()
-assert 'local AIR_HEIGHT = 4' in source
+assert 'local AIR_HEIGHT = 2' in source
 boss=source[source.index('local function spawnBoss('):source.index('\nlocal function despawnBoss()')]
 swarm=source[source.index('local function spawnSwarmEnemy('):source.index('\n--// Match Waves')]
 harness=(root/'tests/enemy_spawn_harness.luau').read_text()
