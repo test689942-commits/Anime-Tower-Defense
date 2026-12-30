@@ -1,4 +1,4 @@
---// Correct Range VFX Diameter Installer \\--
+--// Range VFX Calibration Installer \\--
 
 local RunService = game:GetService("RunService")
 assert(not RunService:IsRunning(), "Stop Play before updating the range VFX.")
@@ -28,9 +28,8 @@ local before = [==[	end
 	return true
 end]==]
 local after = [==[	end
-	local diameter = range * 2
-	circle.Size = NumberSequence.new(diameter)
-	outline.Size = NumberSequence.new(diameter)
+	circle.Size = NumberSequence.new(range + 1)
+	outline.Size = NumberSequence.new(range + 0.2)
 	circle.Enabled = true
 	outline.Enabled = true
 	return true
@@ -49,4 +48,4 @@ end
 --// Apply \\--
 
 module.Source = source
-print("Range VFX now uses the combat range diameter.")
+print("Range VFX uses the user-calibrated sizes.")

@@ -13,9 +13,8 @@ local function setSize(attachment, range)
 		warn("Range VFX is missing its circle or outline emitter")
 		return false
 	end
-	local diameter = range * 2
-	circle.Size = NumberSequence.new(diameter)
-	outline.Size = NumberSequence.new(diameter)
+	circle.Size = NumberSequence.new(range + 1)
+	outline.Size = NumberSequence.new(range + 0.2)
 	circle.Enabled = true
 	outline.Enabled = true
 	return true
