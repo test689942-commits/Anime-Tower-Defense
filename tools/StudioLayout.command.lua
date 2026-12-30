@@ -1,7 +1,7 @@
---// Range VFX Calibration Installer \\--
+--// Hotbar Gradient Rotation Installer \\--
 
 local RunService = game:GetService("RunService")
-assert(not RunService:IsRunning(), "Stop Play before updating the range VFX.")
+assert(not RunService:IsRunning(), "Stop Play before updating hotbar rotation.")
 local StarterGui = game:GetService("StarterGui")
 
 --// Validation \\--
@@ -19,33 +19,115 @@ local function one(parent, name, class)
 end
 local frames = one(StarterGui, "Frames", "ScreenGui")
 local coordinator = one(frames, "GameUnitCoordinator", "LocalScript")
-local module = one(coordinator, "RangeVisuals", "ModuleScript")
-local before = [==[	end
-	circle.Size = NumberSequence.new(range / 2 + 1)
-	outline.Size = NumberSequence.new(range / 2 + 0.2)
-	circle.Enabled = true
-	outline.Enabled = true
-	return true
-end]==]
-local after = [==[	end
-	circle.Size = NumberSequence.new(range + 1)
-	outline.Size = NumberSequence.new(range + 0.2)
-	circle.Enabled = true
-	outline.Enabled = true
-	return true
-end]==]
-local source = module.Source
-local oldPosition = string.find(source, before, 1, true)
-local newPosition = string.find(source, after, 1, true)
-assert(not (oldPosition and newPosition), "Conflicting RangeVisuals source; no changes made.")
-if newPosition then
-	assert(not string.find(source, after, newPosition + 1, true), "Ambiguous RangeVisuals source; no changes made.")
-else
-	assert(oldPosition and not string.find(source, before, oldPosition + 1, true), "Unexpected RangeVisuals source; install the previous authored-range update first; no changes made.")
-	source = string.sub(source, 1, oldPosition - 1) .. after .. string.sub(source, oldPosition + #before)
+local edits = {
+	{ before = [==[	outline.Enabled = model ~= nil
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	for gradient in pairs(rarityGradients) do
+		if gradient.Parent and gradient.Enabled then
+			gradient.Rotation = (gradient.Rotation + 35 * math.min(dt, 0.1)) % 360
+		end
+	end
+	updateOutline()
+	indicators.SetSelected(selection.Get())
+	if not preview or not selected then
+		local model = selection.Get()
+]==], after = [==[	outline.Enabled = model ~= nil
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	animateRarity(dt)
+	updateOutline()
+	indicators.SetSelected(selection.Get())
+	if not preview or not selected then
+		local model = selection.Get()
+]==] },
+	{ before = [==[			warn("Missing hotbar rarity gradient: " .. tostring(rarity))
+		end
+		return
+	end
+	gradient.Name = rarity
+	gradient.Color = source.Color
+	gradient.Transparency = source.Transparency
+	gradient.Offset = source.Offset
+	gradient.Rotation = source.Rotation
+	gradient.Enabled = true
+	rarityGradients[gradient] = true
+	if target:IsA("UIStroke") then
+		target.Color = Color3.new(1, 1, 1)
+	elseif target:IsA("ImageLabel") or target:IsA("ImageButton") then
+		target.ImageColor3 = Color3.new(1, 1, 1)
+	end
+end
+
+local function renderHotbar()
+]==], after = [==[			warn("Missing hotbar rarity gradient: " .. tostring(rarity))
+		end
+		return
+	end
+	if not rarityGradients[gradient] or gradient.Name ~= rarity then
+		gradient.Rotation = source.Rotation
+	end
+	gradient.Name = rarity
+	gradient.Color = source.Color
+	gradient.Transparency = source.Transparency
+	gradient.Offset = source.Offset
+	gradient.Enabled = true
+	rarityGradients[gradient] = true
+	if target:IsA("UIStroke") then
+		target.Color = Color3.new(1, 1, 1)
+	elseif target:IsA("ImageLabel") or target:IsA("ImageButton") then
+		target.ImageColor3 = Color3.new(1, 1, 1)
+	end
+end
+
+local function animateRarity(dt)
+	for gradient in pairs(rarityGradients) do
+		if not gradient.Parent then
+			rarityGradients[gradient] = nil
+		elseif gradient.Enabled then
+			gradient.Rotation = (gradient.Rotation + 35 * math.min(dt, 0.1)) % 360
+		end
+	end
+end
+
+local function renderHotbar()
+]==] },
+	{ before = [==[		label.Text = value
+	end
+end
+
+local rarityGradients = setmetatable({}, { __mode = "k" })
+local missingRarities = {}
+
+local function applyRarity(target, rarity)
+	local folder = assets:FindFirstChild("UIGradient")
+]==], after = [==[		label.Text = value
+	end
+end
+
+local rarityGradients = {}
+local missingRarities = {}
+
+local function applyRarity(target, rarity)
+	local folder = assets:FindFirstChild("UIGradient")
+]==] },
+}
+local source = coordinator.Source
+for _, edit in ipairs(edits) do
+	local original = string.find(source, edit.before, 1, true)
+	local applied = string.find(source, edit.after, 1, true)
+	assert(not (original and applied), "Conflicting GameUnitCoordinator source; no changes made.")
+	if applied then
+		assert(not string.find(source, edit.after, applied + 1, true), "Ambiguous GameUnitCoordinator source; no changes made.")
+	else
+		assert(original and not string.find(source, edit.before, original + 1, true), "Unexpected GameUnitCoordinator source; no changes made.")
+		source = string.sub(source, 1, original - 1) .. edit.after .. string.sub(source, original + #edit.before)
+	end
 end
 
 --// Apply \\--
 
-module.Source = source
-print("Range VFX uses the user-calibrated sizes.")
+coordinator.Source = source
+print("Hotbar gradient rotation updated.")

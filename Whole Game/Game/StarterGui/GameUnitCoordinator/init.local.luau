@@ -182,7 +182,7 @@ local function text(parent, name, value)
 	end
 end
 
-local rarityGradients = setmetatable({}, { __mode = "k" })
+local rarityGradients = {}
 local missingRarities = {}
 
 local function applyRarity(target, rarity)
@@ -196,17 +196,29 @@ local function applyRarity(target, rarity)
 		end
 		return
 	end
+	if not rarityGradients[gradient] or gradient.Name ~= rarity then
+		gradient.Rotation = source.Rotation
+	end
 	gradient.Name = rarity
 	gradient.Color = source.Color
 	gradient.Transparency = source.Transparency
 	gradient.Offset = source.Offset
-	gradient.Rotation = source.Rotation
 	gradient.Enabled = true
 	rarityGradients[gradient] = true
 	if target:IsA("UIStroke") then
 		target.Color = Color3.new(1, 1, 1)
 	elseif target:IsA("ImageLabel") or target:IsA("ImageButton") then
 		target.ImageColor3 = Color3.new(1, 1, 1)
+	end
+end
+
+local function animateRarity(dt)
+	for gradient in pairs(rarityGradients) do
+		if not gradient.Parent then
+			rarityGradients[gradient] = nil
+		elseif gradient.Enabled then
+			gradient.Rotation = (gradient.Rotation + 35 * math.min(dt, 0.1)) % 360
+		end
 	end
 end
 
@@ -444,11 +456,7 @@ local function updateOutline()
 end
 
 RunService.RenderStepped:Connect(function(dt)
-	for gradient in pairs(rarityGradients) do
-		if gradient.Parent and gradient.Enabled then
-			gradient.Rotation = (gradient.Rotation + 35 * math.min(dt, 0.1)) % 360
-		end
-	end
+	animateRarity(dt)
 	updateOutline()
 	indicators.SetSelected(selection.Get())
 	if not preview or not selected then
