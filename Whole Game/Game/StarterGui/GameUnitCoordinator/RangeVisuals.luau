@@ -1,65 +1,68 @@
 --// Services \\--
 
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local RangeVisuals = {}
 
---// Range Cylinder \\--
+--// Range Effect \\--
 
-local ANIMATION_TIME = 0.25
-local MIN_SIZE = 0.01
+local function setSize(attachment, range)
+	local circle = attachment:FindFirstChild("Circle")
+	local outline = attachment:FindFirstChild("Thin Dotted Outline")
+	if not circle or not circle:IsA("ParticleEmitter") or not outline or not outline:IsA("ParticleEmitter") then
+		warn("Range VFX is missing its circle or outline emitter")
+		return false
+	end
+	circle.Size = NumberSequence.new(range / 2 + 1)
+	outline.Size = NumberSequence.new(range / 2 + 0.2)
+	circle.Enabled = true
+	outline.Enabled = true
+	return true
+end
 
 function RangeVisuals.new()
+	local assets = ReplicatedStorage:WaitForChild("Assets")
+	local template = assets:WaitForChild("VFX"):WaitForChild("AoeAssets"):WaitForChild("Range")
 	local visual
-	local growing
-	local growthStarted = false
 	local controller = {}
 
 	function controller.Hide()
-		if not visual then
-			return
+		if visual then
+			visual:Destroy()
+			visual = nil
 		end
-		local closing = visual
-		visual = nil
-		if growing then
-			growing:Cancel()
-			growing = nil
-		end
-		if not closing.Parent then
-			closing:Destroy()
-			return
-		end
-		local tween = TweenService:Create(closing, TweenInfo.new(ANIMATION_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Size = Vector3.new(0.08, MIN_SIZE, MIN_SIZE),
-		})
-		tween.Completed:Connect(function()
-			closing:Destroy()
-		end)
-		tween:Play()
 	end
 
-	function controller.Show(current)
+	function controller.Show(current, maximum)
 		controller.Hide()
-		if type(current) ~= "number" or current <= 0 then
+		if type(current) ~= "number" or current ~= current or current <= 0 then
 			return
 		end
-		local part = Instance.new("Part")
-		part.Name = "TemporaryRange"
-		part.Shape = Enum.PartType.Cylinder
-		part.Size = Vector3.new(0.08, MIN_SIZE, MIN_SIZE)
+		local part = template:Clone()
+		if not part or not part:IsA("BasePart") then
+			if part then part:Destroy() end
+			warn("Range VFX must be an archivable BasePart")
+			return
+		end
+		local currentAttachment = part:FindFirstChild("Range")
+		local maxAttachment = part:FindFirstChild("Max Range")
+		if not currentAttachment or not currentAttachment:IsA("Attachment")
+			or not maxAttachment or not maxAttachment:IsA("Attachment")
+		then
+			part:Destroy()
+			warn("Range VFX is missing its Range or Max Range attachment")
+			return
+		end
+		local maxRange = type(maximum) == "number" and maximum == maximum and maximum > 0 and maximum or current
+		if not setSize(currentAttachment, current) or not setSize(maxAttachment, maxRange) then
+			part:Destroy()
+			return
+		end
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = false
-		part.CastShadow = false
-		part.Material = Enum.Material.Neon
-		part.Color = Color3.fromRGB(210, 225, 255)
-		part.Transparency = 0.85
 		visual = part
-		growthStarted = false
-		growing = TweenService:Create(part, TweenInfo.new(ANIMATION_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(0.08, current * 2, current * 2),
-		})
 	end
 
 	function controller.Update(position)
@@ -70,13 +73,9 @@ function RangeVisuals.new()
 			visual.Parent = nil
 			return
 		end
-		visual.CFrame = CFrame.new(position + Vector3.yAxis * 0.05) * CFrame.Angles(0, 0, math.pi / 2)
+		visual.CFrame = CFrame.new(position + Vector3.yAxis * 0.05)
 		if visual.Parent ~= Workspace.CurrentCamera then
 			visual.Parent = Workspace.CurrentCamera
-		end
-		if growing and not growthStarted then
-			growthStarted = true
-			growing:Play()
 		end
 	end
 

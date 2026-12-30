@@ -38,7 +38,7 @@ local MIN_HINT_SCALE = 0.55
 local MAX_HINT_SCALE = 1.4
 local ranges = RangeVisuals.new()
 local selection = UnitSelection.new(player, playerGui:WaitForChild("UnitPanelGui"):WaitForChild("Panel"), function(model)
-	ranges.Show(model:GetAttribute("Range"))
+	ranges.Show(model:GetAttribute("Range"), model:GetAttribute("MaxRange"))
 end)
 local outline = assert(outlineTemplate:Clone(), "VFX.Highlight must be Archivable")
 assert(outline:IsA("Highlight"), "VFX.Highlight must be a Highlight instance")
@@ -182,6 +182,34 @@ local function text(parent, name, value)
 	end
 end
 
+local rarityGradients = setmetatable({}, { __mode = "k" })
+local missingRarities = {}
+
+local function applyRarity(target, rarity)
+	local folder = assets:FindFirstChild("UIGradient")
+	local source = folder and type(rarity) == "string" and folder:FindFirstChild(rarity)
+	local gradient = target and target:FindFirstChildOfClass("UIGradient")
+	if not gradient or not source or not source:IsA("UIGradient") then
+		if not missingRarities[rarity or "?"] then
+			missingRarities[rarity or "?"] = true
+			warn("Missing hotbar rarity gradient: " .. tostring(rarity))
+		end
+		return
+	end
+	gradient.Name = rarity
+	gradient.Color = source.Color
+	gradient.Transparency = source.Transparency
+	gradient.Offset = source.Offset
+	gradient.Rotation = source.Rotation
+	gradient.Enabled = true
+	rarityGradients[gradient] = true
+	if target:IsA("UIStroke") then
+		target.Color = Color3.new(1, 1, 1)
+	elseif target:IsA("ImageLabel") or target:IsA("ImageButton") then
+		target.ImageColor3 = Color3.new(1, 1, 1)
+	end
+end
+
 local function renderHotbar()
 	for index = 1, 6 do
 		local slot = main:FindFirstChild("Loadout" .. index)
@@ -194,6 +222,8 @@ local function renderHotbar()
 				traitIcon.Visible = false
 			end
 			if unit then
+				applyRarity(card:FindFirstChildOfClass("UIStroke"), unit.Rarity)
+				applyRarity(card:FindFirstChild("Glow"), unit.Rarity)
 				text(card, "Name", unit.Name)
 				text(card, "Lvl", "Lv. " .. unit.Level)
 				previewInViewport(card:FindFirstChild("ViewportFrame"), unit)
@@ -301,7 +331,7 @@ local function choose(index)
 	preview = clone
 	selected = index
 	if unit.Stats then
-		ranges.Show(unit.Stats.Range)
+		ranges.Show(unit.Stats.Range, unit.MaxRange)
 	end
 	setStatus("Selected")
 	warn("Placement: Sukuna selected. Move over the Baseplate and click to place.")
@@ -414,6 +444,11 @@ local function updateOutline()
 end
 
 RunService.RenderStepped:Connect(function(dt)
+	for gradient in pairs(rarityGradients) do
+		if gradient.Parent and gradient.Enabled then
+			gradient.Rotation = (gradient.Rotation + 35 * math.min(dt, 0.1)) % 360
+		end
+	end
 	updateOutline()
 	indicators.SetSelected(selection.Get())
 	if not preview or not selected then
@@ -564,7 +599,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 		ranges.Hide()
 		if selection.Show(model) then
-			ranges.Show(model:GetAttribute("Range"))
+			ranges.Show(model:GetAttribute("Range"), model:GetAttribute("MaxRange"))
 		else
 			selection.Hide()
 		end
