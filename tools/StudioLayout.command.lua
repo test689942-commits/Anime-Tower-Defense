@@ -1,480 +1,245 @@
---// Services \\--
+--// Island Whale Mini Boss Installer \\--
 
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
-local StarterPlayer = game:GetService("StarterPlayer")
-local ServerScriptService = game:GetService("ServerScriptService")
+assert(not RunService:IsRunning(), "Stop Play before installing Island Whale.")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ChangeHistoryService = game:GetService("ChangeHistoryService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 --// Validation \\--
 
-assert(not RunService:IsRunning(), "Stop Play before updating game paths")
-assert(game.PlaceId == 0 or game.PlaceId == 87309381238658, "Open the game place, not the lobby")
-local function child(parent, name, class)
-	local found = assert(parent:FindFirstChild(name), "Missing " .. parent:GetFullName() .. "." .. name)
-	assert(found:IsA(class), found:GetFullName() .. " must be a " .. class)
+local function optional(parent, name, class)
+	local found
+	for _, child in ipairs(parent:GetChildren()) do
+		if child.Name == name then
+			assert(not found, "Duplicate " .. name .. "; no changes made.")
+			found = child
+		end
+	end
+	assert(not found or found:IsA(class), "Unexpected " .. name .. "; no changes made.")
 	return found
 end
-local map = child(Workspace, "Map", "Instance")
-local paths = child(map, "Paths", "Instance")
-child(paths, "1", "Instance")
-child(paths, "2", "Instance")
-child(map, "Path", "Instance")
-local spawner = child(ServerScriptService, "EnemySpawner", "Script")
-local playerScripts = child(StarterPlayer, "StarterPlayerScripts", "StarterPlayerScripts")
-local effects = child(playerScripts, "SpawnEffects", "LocalScript")
-
---// Sources \\--
-
-local spawnerSource = [==[
-
---// Services \\--
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local PhysicsService = game:GetService("PhysicsService")
-local Players = game:GetService("Players")
-
---// Variables \\--
-
-local EnemyRoute = require(ReplicatedStorage:WaitForChild("EnemyRoute"))
-
-local rng = Random.new()
-
-local enemies = ReplicatedStorage:WaitForChild("Enemies")
-local map = workspace:WaitForChild("Map")
-local paths = map:WaitForChild("Paths")
-local waypoints = paths:WaitForChild("1")
-
-local corners = EnemyRoute.GetCorners(waypoints)
-local route = EnemyRoute.Build(corners)
-
-local branchCorners = {
-	EnemyRoute.GetCorners(paths:WaitForChild("2"), false, waypoints),
-	EnemyRoute.GetCorners(paths:WaitForChild("2"), true, waypoints),
+local function one(parent, name, class)
+	local object = optional(parent, name, class)
+	assert(object, "Missing " .. name .. "; no changes made.")
+	return object
+end
+local assets = one(ReplicatedStorage, "Assets", "Folder")
+local models = one(assets, "Models", "Folder")
+local enemies = one(models, "Enemies", "Folder")
+local whale = one(enemies, "Island Whale", "Model")
+one(whale, "HumanoidRootPart", "BasePart")
+assert(whale:FindFirstChildOfClass("Humanoid"), "Island Whale needs a Humanoid; no changes made.")
+local animations = one(assets, "Animations", "Folder")
+local enemyAnimations = one(animations, "Enemies", "Folder")
+local miniBosses = optional(enemyAnimations, "Mini Bosses", "Folder")
+local whaleAnimation = miniBosses and optional(miniBosses, "Island Whale", "Animation")
+assert(not whaleAnimation or whaleAnimation.AnimationId == "rbxassetid://82395487200370",
+	"Island Whale animation already has another ID; no changes made.")
+local utils = one(ReplicatedStorage, "Utils", "Folder")
+local cmdr = one(utils, "Cmdr", "ModuleScript")
+local builtins = one(cmdr, "BuiltInCommands", "Folder")
+local admin = one(builtins, "Admin", "Folder")
+local playerScripts = one(StarterPlayer, "StarterPlayerScripts", "StarterPlayerScripts")
+local scripts = {
+	spawner = one(ServerScriptService, "EnemySpawner", "Script"),
+	movement = one(playerScripts, "EnemyMovement", "LocalScript"),
+	command = one(admin, "gameSpawnEnemy", "ModuleScript"),
 }
 
-local routes = {
-	route,
-	EnemyRoute.Build(branchCorners[1]),
-	EnemyRoute.Build(branchCorners[2]),
-}
+--// Source Patches \\--
 
-local SECOND_PATH_DELAY = 60
-
---// Configuration \\--
-
-local START_DELAY = 0
-
-local SPAWN_INTERVAL = 0.23
-
-local SWARM_WIDTH = 1.2
-
-local DISTANCE_VARIATION = 0.8
-
-local SWARM = {
-	Name = "Enemie",
-	Speed = 4,
-	WalkAnimation = "rbxassetid://180426354",
-}
-
-local BOSS_MIN_INTERVAL = 25
-local BOSS_MAX_INTERVAL = 45
-
-local BOSS = {
-	Name = "Queen Ghoul",
-	Speed = 2.75,
-	WalkAnimation = "",
-}
-
-local ENEMY_COLLISION_GROUP = "Enemies"
-
-local groupRegistered = pcall(function()
-	PhysicsService:RegisterCollisionGroup(ENEMY_COLLISION_GROUP)
+local edits = {
+	{ target = "spawner", before = [==[	return "Spawned " .. amount .. " " .. variant.Name .. "."
 end)
 
-if not groupRegistered then
-	warn("Enemies collision group already existed, continuing")
-end
+local function spawnWave(wave, round)
+	local count = math.ceil((24 + (wave - 1) * 8) * difficulty.Count)
+	local index = 1
+	while index <= count and state == "Playing" and round == roundSerial do
+		spawnOne(wave, index, 1)
+]==], after = [==[	return "Spawned " .. amount .. " " .. variant.Name .. "."
+end)
 
-PhysicsService:CollisionGroupSetCollidable(ENEMY_COLLISION_GROUP, "Default", false)
-
---// Boss Asset Preloading \\--
-
-local bossTemplate = enemies:WaitForChild(BOSS.Name)
-
-local function collectAssetIds(model)
-	local assetIds = {}
-
-	for _, descendant in ipairs(model:GetDescendants()) do
-		if descendant:IsA("MeshPart") then
-			if descendant.MeshId ~= "" then
-				table.insert(assetIds, descendant.MeshId)
-			end
-
-			if descendant.TextureID ~= "" then
-				table.insert(assetIds, descendant.TextureID)
-			end
-
-		elseif descendant:IsA("SpecialMesh") then
-			if descendant.MeshId ~= "" then
-				table.insert(assetIds, descendant.MeshId)
-			end
-
-			if descendant.TextureId ~= "" then
-				table.insert(assetIds, descendant.TextureId)
-			end
-
-		elseif descendant:IsA("Decal") or descendant:IsA("Texture") then
-			if descendant.Texture ~= "" then
-				table.insert(assetIds, descendant.Texture)
-			end
-		end
+local function spawnWave(wave, round)
+	if wave == MINI_BOSS_WAVE and state == "Playing" and round == roundSerial then
+		local health = scaledHealth(MINI_BOSS.Health, wave, difficulty.Health)
+		track(spawnSwarmEnemy(1, 0, 0, MINI_BOSS, health))
 	end
-
-	return assetIds
-end
-
-local bossAssetIds = collectAssetIds(bossTemplate)
-
-local preloadBossAssets = Instance.new("RemoteEvent")
-preloadBossAssets.Name = "PreloadBossAssets"
-preloadBossAssets.Parent = ReplicatedStorage
-
-local function sendBossPreloadList(player)
-	preloadBossAssets:FireClient(player, bossAssetIds)
-end
-
-Players.PlayerAdded:Connect(sendBossPreloadList)
-
-for _, player in ipairs(Players:GetPlayers()) do
-	sendBossPreloadList(player)
-end
-
---// Shared Route Corners \\--
-
-local sharedCorners = Instance.new("Folder")
-sharedCorners.Name = "EnemyCorners"
-
-for index, corner in ipairs(corners) do
-	local value = Instance.new("Vector3Value")
-
-	value.Name = tostring(index)
-	value.Value = corner
-	value.Parent = sharedCorners
-end
-
-sharedCorners.Parent = ReplicatedStorage
-
-for branch, points in ipairs(branchCorners) do
-	local folder = Instance.new("Folder")
-	folder.Name = "EnemyCorners" .. (branch + 1)
-
-	for index, corner in ipairs(points) do
-		local value = Instance.new("Vector3Value")
-
-		value.Name = tostring(index)
-		value.Value = corner
-		value.Parent = folder
+	local count = math.ceil((24 + (wave - 1) * 8) * difficulty.Count)
+	local index = 1
+	while index <= count and state == "Playing" and round == roundSerial do
+		spawnOne(wave, index, 1)
+]==] },
+	{ target = "spawner", before = [==[		end
+		track(spawnBoss(scaledHealth(2000, wave, difficulty.Health)))
+		return "Spawned Queen Ghoul."
 	end
-
-	folder.Parent = ReplicatedStorage
-end
-
---// Active Enemies \\--
-
-local activeEnemies = Instance.new("Folder")
-activeEnemies.Name = "ActiveEnemies"
-activeEnemies.Parent = workspace
-
---// Functions \\--
-
-local function getRootHeight(model, root)
-	local lowest = math.huge
-
-	for _, part in ipairs(model:GetDescendants()) do
-		if part:IsA("BasePart") and part.Transparency < 1 then
-			local cframe = part.CFrame
-
-			local halfHeight = (
-				math.abs(cframe.RightVector.Y) * part.Size.X
-					+ math.abs(cframe.UpVector.Y) * part.Size.Y
-					+ math.abs(cframe.LookVector.Y) * part.Size.Z
-			) / 2
-
-			lowest = math.min(
-				lowest,
-				part.Position.Y - halfHeight
-			)
-		end
+	local variant
+	for _, candidate in ipairs(VARIANTS) do
+		if string.lower(candidate.Name) == lower then variant = candidate break end
 	end
-
-	return root.Position.Y - lowest
-end
-
-local function prepareEnemy(model)
-	for _, descendant in ipairs(model:GetDescendants()) do
-		if descendant:IsA("BaseScript") then
-			descendant:Destroy()
-
-		elseif descendant:IsA("BasePart") then
-			descendant.Anchored = false
-			descendant.CanCollide = false
-			descendant.CanQuery = true
-			descendant.CollisionGroup = ENEMY_COLLISION_GROUP
-		end
+	if not variant then
+		return "Choose Grunt, Runner, Brute, or Queen Ghoul."
 	end
-end
-
---// Boss Spawning \\--
-
-local activeBoss = nil
-
-local function spawnBoss()
-	local boss = bossTemplate:Clone()
-	local root = boss:WaitForChild("HumanoidRootPart")
-	local rootHeight = getRootHeight(boss, root)
-
-	prepareEnemy(boss)
-
-	boss:SetAttribute("Speed", BOSS.Speed)
-	boss:SetAttribute("RootHeight", rootHeight)
-	boss:SetAttribute("WalkAnimation", BOSS.WalkAnimation)
-	boss:SetAttribute("LateralOffset", 0)
-	boss:SetAttribute("DistanceOffset", 0)
-	boss:SetAttribute("StartTime", workspace:GetServerTimeNow())
-
-	root.Anchored = true
-	root.CFrame = EnemyRoute.GetOffsetCFrame(route, 0, rootHeight, 0)
-
-	boss.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	boss.Parent = activeEnemies
-
-	activeBoss = boss
-end
-
-local function despawnBoss()
-	if activeBoss then
-		activeBoss:Destroy()
-		activeBoss = nil
+	for _ = 1, amount do
+		local lateral = rng:NextNumber(-SWARM_WIDTH / 2, SWARM_WIDTH / 2)
+		local offset = rng:NextNumber(0, DISTANCE_VARIATION)
+]==], after = [==[		end
+		track(spawnBoss(scaledHealth(2000, wave, difficulty.Health)))
+		return "Spawned Queen Ghoul."
 	end
-end
-
---// Swarm Spawning \\--
-
-local swarmTemplate = enemies:WaitForChild(SWARM.Name)
-
-local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset)
-	local pathRoute = routes[pathIndex]
-	local model = swarmTemplate:Clone()
-	local root = model:WaitForChild("HumanoidRootPart")
-	local rootHeight = getRootHeight(model, root)
-
-	prepareEnemy(model)
-
-	model:SetAttribute("Speed", SWARM.Speed)
+	local variant = lower == "island whale" and MINI_BOSS or nil
+	for _, candidate in ipairs(VARIANTS) do
+		if string.lower(candidate.Name) == lower then variant = candidate break end
+	end
+	if not variant then
+		return "Choose Grunt, Runner, Brute, Angel Fly, Island Whale, or Queen Ghoul."
+	end
+	for _ = 1, amount do
+		local lateral = rng:NextNumber(-SWARM_WIDTH / 2, SWARM_WIDTH / 2)
+		local offset = rng:NextNumber(0, DISTANCE_VARIATION)
+]==] },
+	{ target = "spawner", before = [==[	Hard = { Health = 1.5, Count = 1.25 },
+	Extreme = { Health = 2, Count = 1.5 },
+}
+local difficulty = DIFFICULTIES.Normal
+local VARIANTS = {
+	{ Name = "Grunt", Speed = 4, Health = 100 },
+	{ Name = "Runner", Speed = 5.5, Health = 60 },
+	{ Name = "Brute", Speed = 3, Health = 400 },
+]==], after = [==[	Hard = { Health = 1.5, Count = 1.25 },
+	Extreme = { Health = 2, Count = 1.5 },
+}
+local difficulty = DIFFICULTIES.Normal
+local MINI_BOSS_WAVE = 8
+local MINI_BOSS = { Name = "Island Whale", Speed = 3, Health = 1200, IsAir = true, AnimationGroup = "Mini Bosses" }
+local VARIANTS = {
+	{ Name = "Grunt", Speed = 4, Health = 100 },
+	{ Name = "Runner", Speed = 5.5, Health = 60 },
+	{ Name = "Brute", Speed = 3, Health = 400 },
+]==] },
+	{ target = "spawner", before = [==[	model:SetAttribute("Speed", variant.Speed)
 	model:SetAttribute("RootHeight", rootHeight)
 	model:SetAttribute("WalkAnimation", SWARM.WalkAnimation)
+	model:SetAttribute("EnemyType", variant.IsAir and "Air" or "Ground")
+	model:SetAttribute("EnemyAnimationGroup", variant.IsAir and "Air" or "Normal")
 	model:SetAttribute("Path", pathIndex)
 	model:SetAttribute("LateralOffset", lateral)
 	model:SetAttribute("DistanceOffset", distanceOffset)
-	model:SetAttribute("StartTime", workspace:GetServerTimeNow())
+	model:SetAttribute("StartTime", MatchClock.Now())
+]==], after = [==[	model:SetAttribute("Speed", variant.Speed)
+	model:SetAttribute("RootHeight", rootHeight)
+	model:SetAttribute("WalkAnimation", SWARM.WalkAnimation)
+	model:SetAttribute("EnemyType", variant.IsAir and "Air" or "Ground")
+	model:SetAttribute("EnemyAnimationGroup", variant.AnimationGroup or (variant.IsAir and "Air" or "Normal"))
+	model:SetAttribute("Path", pathIndex)
+	model:SetAttribute("LateralOffset", lateral)
+	model:SetAttribute("DistanceOffset", distanceOffset)
+	model:SetAttribute("StartTime", MatchClock.Now())
+]==] },
+	{ target = "spawner", before = [==[--// Swarm Spawning \\--
 
-	root.Anchored = true
-	root.CFrame = EnemyRoute.GetOffsetCFrame(pathRoute, distanceOffset, rootHeight, lateral)
+local swarmTemplate = enemies:WaitForChild(SWARM.Name)
+local angelTemplate = enemies:WaitForChild("Angel Fly")
+local AIR_HEIGHT = 4
 
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	model.Parent = activeEnemies
+local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, health)
+	local pathRoute = routes[pathIndex]
+	local model = (variant.IsAir and angelTemplate or swarmTemplate):Clone()
+	local root = model:WaitForChild("HumanoidRootPart")
+	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
-	return model
-end
+	prepareEnemy(model)
+]==], after = [==[--// Swarm Spawning \\--
 
---// Continuous Swarm Spawning \\--
+local swarmTemplate = enemies:WaitForChild(SWARM.Name)
+local angelTemplate = enemies:WaitForChild("Angel Fly")
+local whaleTemplate = enemies:WaitForChild("Island Whale")
+local AIR_HEIGHT = 4
 
-local function runSwarm(pathChoices)
-	while true do
+local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, health)
+	local pathRoute = routes[pathIndex]
+	local template = variant.Name == "Island Whale" and whaleTemplate or (variant.IsAir and angelTemplate or swarmTemplate)
+	local model = template:Clone()
+	local root = model:WaitForChild("HumanoidRootPart")
+	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
-		local lateral = rng:NextNumber(
-			-SWARM_WIDTH / 2,
-			SWARM_WIDTH / 2
-		)
-
-		local distanceOffset = rng:NextNumber(
-			0,
-			DISTANCE_VARIATION
-		)
-
-		local pathIndex = pathChoices[rng:NextInteger(1, #pathChoices)]
-		local model = spawnSwarmEnemy(pathIndex, lateral, distanceOffset)
-		local travelTime = (routes[pathIndex].Length - distanceOffset) / SWARM.Speed
-
-		task.delay(travelTime, model.Destroy, model)
-
-		task.wait(SPAWN_INTERVAL)
-	end
-end
-
---// Random Single Boss \\--
-
-local function runBoss()
-	while true do
-		task.wait(rng:NextNumber(BOSS_MIN_INTERVAL, BOSS_MAX_INTERVAL))
-
-		spawnBoss()
-
-		local travelTime = route.Length / BOSS.Speed
-
-		task.delay(travelTime, despawnBoss)
-
-		task.wait(travelTime)
-	end
-end
-
---// Server-Side Positions \\--
-
-local function updateBossPosition()
-	if not activeBoss or activeBoss.Parent ~= activeEnemies then
-		return
-	end
-
-	local root = activeBoss:FindFirstChild("HumanoidRootPart")
-
-	if not root then
-		return
-	end
-
-	local startTime = activeBoss:GetAttribute("StartTime")
-	local rootHeight = activeBoss:GetAttribute("RootHeight")
-	local distance = (workspace:GetServerTimeNow() - startTime) * BOSS.Speed
-
-	root.CFrame = EnemyRoute.GetOffsetCFrame(route, distance, rootHeight, 0)
-end
-
-RunService.Heartbeat:Connect(updateBossPosition)
-
-local function getSwarmEnemyCFrame(model)
-	local speed = model:GetAttribute("Speed")
-	local rootHeight = model:GetAttribute("RootHeight")
-	local startTime = model:GetAttribute("StartTime")
-
-	if not speed or not rootHeight or not startTime then
-		return nil
-	end
-
-	local distanceOffset = model:GetAttribute("DistanceOffset") or 0
-	local lateralOffset = model:GetAttribute("LateralOffset") or 0
-
-	local now = workspace:GetServerTimeNow()
-	local distance = (now - startTime) * speed + distanceOffset
-
-	local pathRoute = routes[model:GetAttribute("Path") or 1]
-
-	return EnemyRoute.GetOffsetCFrame(pathRoute, distance, rootHeight, lateralOffset)
-end
-
---// Start Button \\--
-
-local pathVisualizer = ReplicatedStorage:FindFirstChild("PathVisualizer")
-	or workspace:WaitForChild("PathVisualizer")
-pathVisualizer.Parent = ReplicatedStorage
-
-local startWaves = Instance.new("RemoteEvent")
-startWaves.Name = "StartWaves"
-startWaves.Parent = ReplicatedStorage
-
---// Start \\--
-
-startWaves.OnServerEvent:Wait()
-ReplicatedStorage:SetAttribute("WavesStarted", true)
-
-task.wait(START_DELAY)
-
-task.spawn(runSwarm, { 1 })
-task.delay(SECOND_PATH_DELAY, runSwarm, { 2, 3 })
-task.spawn(runBoss)
-]==]
-
-local effectsSource = [==[
---// Variables \\--
-
-local activeEnemies = workspace:WaitForChild("ActiveEnemies")
-
-local path = workspace:WaitForChild("Map"):WaitForChild("Path")
-local mainEffect = path:WaitForChild("Entrance"):WaitForChild("SpawnEffect")
-local branchEffect = path:WaitForChild("SecondPath"):WaitForChild("Entrance"):WaitForChild("SpawnEffect")
-
---// Functions \\--
-
-local function getEffect(model)
-	if (model:GetAttribute("Path") or 1) == 1 then
-		return mainEffect
-	end
-
-	return branchEffect
-end
-
-local function playEffect(model)
-	for _, emitter in ipairs(getEffect(model):GetDescendants()) do
-		if emitter:IsA("ParticleEmitter") then
-			emitter:Emit(emitter:GetAttribute("EmitCount") or 1)
-		end
-	end
-end
-
---// Events \\--
-
-activeEnemies.ChildAdded:Connect(playEffect)
-]==]
-
---// Installation \\--
-
-ChangeHistoryService:SetWaypoint("Before game map path update")
-spawner.Source = spawnerSource
-effects.Source = effectsSource
-ChangeHistoryService:SetWaypoint("After game map path update")
-
---// Diagnostics \\--
-
-if not ReplicatedStorage:FindFirstChild("PathVisualizer") and not Workspace:FindFirstChild("PathVisualizer") then
-	warn("PathVisualizer was not found in Workspace or ReplicatedStorage. Path preview and StartWaves may still wait; locate it before testing.")
-end
-local properties = {
-	{ "Sound", { "SoundId" } },
-	{ "Animation", { "AnimationId" } },
-	{ "ImageLabel", { "Image" } },
-	{ "ImageButton", { "Image" } },
-	{ "Decal", { "Texture" } },
-	{ "Texture", { "Texture" } },
-	{ "MeshPart", { "MeshId", "TextureID" } },
-	{ "SpecialMesh", { "MeshId", "TextureId" } },
-	{ "ParticleEmitter", { "Texture" } },
-	{ "Trail", { "Texture" } },
-	{ "Beam", { "Texture" } },
-	{ "SurfaceAppearance", { "ColorMap", "NormalMap", "MetalnessMap", "RoughnessMap" } },
-	{ "StringValue", { "Value" } },
-	{ "LuaSourceContainer", { "Source" } },
-}
-local count = 0
-for _, object in ipairs(game:GetDescendants()) do
-	for _, entry in ipairs(properties) do
-		if object:IsA(entry[1]) then
-			for _, property in ipairs(entry[2]) do
-				local ok, value = pcall(function()
-					return object[property]
-				end)
-				if ok and type(value) == "string" and string.find(value, "203785492", 1, true) then
-					count += 1
-					if count <= 30 then
-						warn("Asset 203785492 reference: " .. object:GetFullName() .. "." .. property)
-					end
-				end
+	prepareEnemy(model)
+]==] },
+	{ target = "movement", before = [==[				end
 			end
-		end
+		end)
 	end
+	for _, name in ipairs({ "Air", "Normal", "Boss" }) do
+		task.spawn(function()
+			local group = enemies:WaitForChild(name, 15)
+			if not group then
+				return
+]==], after = [==[				end
+			end
+		end)
+	end
+	for _, name in ipairs({ "Air", "Normal", "Boss", "Mini Bosses" }) do
+		task.spawn(function()
+			local group = enemies:WaitForChild(name, 15)
+			if not group then
+				return
+]==] },
+	{ target = "command", before = [==[
+return {
+	Name = "spawnEnemy",
+	Aliases = { "sE" },
+	Description = "Spawn Grunt, Runner, Brute, or Queen Ghoul during a match.",
+	Group = "DefaultAdmin",
+	Args = {
+		{ Type = "string", Name = "Enemy", Description = "Grunt, Runner, Brute, or Queen Ghoul." },
+		{ Type = "integer", Name = "Amount", Description = "How many to spawn, from 1 to 25.", Optional = true },
+	},
+}
+]==], after = [==[
+return {
+	Name = "spawnEnemy",
+	Aliases = { "sE" },
+	Description = "Spawn Grunt, Runner, Brute, Angel Fly, Island Whale, or Queen Ghoul during a match.",
+	Group = "DefaultAdmin",
+	Args = {
+		{ Type = "string", Name = "Enemy", Description = "Grunt, Runner, Brute, Angel Fly, Island Whale, or Queen Ghoul." },
+		{ Type = "integer", Name = "Amount", Description = "How many to spawn, from 1 to 25.", Optional = true },
+	},
+}
+]==] },
+}
+local changes = {}
+for _, edit in ipairs(edits) do
+	local object = scripts[edit.target]
+	local source = changes[object] or object.Source
+	local applied = string.find(source, edit.after, 1, true)
+	local original = string.find(source, edit.before, 1, true)
+	assert(not (applied and original), "Conflicting " .. edit.target .. " source; no changes made.")
+	if applied then
+		assert(not string.find(source, edit.after, applied + 1, true), "Ambiguous " .. edit.target .. " source; no changes made.")
+	else
+		assert(original and not string.find(source, edit.before, original + 1, true), "Unexpected " .. edit.target .. " source; no changes made.")
+		source = string.sub(source, 1, original - 1) .. edit.after .. string.sub(source, original + #edit.before)
+	end
+	changes[object] = source
 end
-if count == 0 then
-	warn("Asset 203785492 was not found in editable properties or script sources; it may be inserted during Play.")
-elseif count > 30 then
-	warn("Asset 203785492 has " .. count .. " references; only the first 30 were listed.")
+
+--// Apply \\--
+
+if not miniBosses then
+	miniBosses = Instance.new("Folder")
+	miniBosses.Name = "Mini Bosses"
+	miniBosses.Parent = enemyAnimations
 end
+if not whaleAnimation then
+	whaleAnimation = Instance.new("Animation")
+	whaleAnimation.Name = "Island Whale"
+	whaleAnimation.AnimationId = "rbxassetid://82395487200370"
+	whaleAnimation.Parent = miniBosses
+end
+for object, source in pairs(changes) do
+	object.Source = source
+end
+print("Island Whale mini boss installed.")

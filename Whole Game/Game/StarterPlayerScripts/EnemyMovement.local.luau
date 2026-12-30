@@ -94,7 +94,7 @@ local function preloadEnemyAnimations()
 			end
 		end)
 	end
-	for _, name in ipairs({ "Air", "Normal", "Boss" }) do
+	for _, name in ipairs({ "Air", "Normal", "Boss", "Mini Bosses" }) do
 		task.spawn(function()
 			local group = enemies:WaitForChild(name, 15)
 			if not group then

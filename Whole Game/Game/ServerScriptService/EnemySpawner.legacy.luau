@@ -264,11 +264,13 @@ end
 
 local swarmTemplate = enemies:WaitForChild(SWARM.Name)
 local angelTemplate = enemies:WaitForChild("Angel Fly")
+local whaleTemplate = enemies:WaitForChild("Island Whale")
 local AIR_HEIGHT = 4
 
 local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, health)
 	local pathRoute = routes[pathIndex]
-	local model = (variant.IsAir and angelTemplate or swarmTemplate):Clone()
+	local template = variant.Name == "Island Whale" and whaleTemplate or (variant.IsAir and angelTemplate or swarmTemplate)
+	local model = template:Clone()
 	local root = model:WaitForChild("HumanoidRootPart")
 	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
@@ -283,7 +285,7 @@ local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, heal
 	model:SetAttribute("RootHeight", rootHeight)
 	model:SetAttribute("WalkAnimation", SWARM.WalkAnimation)
 	model:SetAttribute("EnemyType", variant.IsAir and "Air" or "Ground")
-	model:SetAttribute("EnemyAnimationGroup", variant.IsAir and "Air" or "Normal")
+	model:SetAttribute("EnemyAnimationGroup", variant.AnimationGroup or (variant.IsAir and "Air" or "Normal"))
 	model:SetAttribute("Path", pathIndex)
 	model:SetAttribute("LateralOffset", lateral)
 	model:SetAttribute("DistanceOffset", distanceOffset)
@@ -312,6 +314,8 @@ local DIFFICULTIES = {
 	Extreme = { Health = 2, Count = 1.5 },
 }
 local difficulty = DIFFICULTIES.Normal
+local MINI_BOSS_WAVE = 8
+local MINI_BOSS = { Name = "Island Whale", Speed = 3, Health = 1200, IsAir = true, AnimationGroup = "Mini Bosses" }
 local VARIANTS = {
 	{ Name = "Grunt", Speed = 4, Health = 100 },
 	{ Name = "Runner", Speed = 5.5, Health = 60 },
@@ -440,12 +444,12 @@ MatchAdmin.Register("SpawnEnemy", function(_, name, amount)
 		track(spawnBoss(scaledHealth(2000, wave, difficulty.Health)))
 		return "Spawned Queen Ghoul."
 	end
-	local variant
+	local variant = lower == "island whale" and MINI_BOSS or nil
 	for _, candidate in ipairs(VARIANTS) do
 		if string.lower(candidate.Name) == lower then variant = candidate break end
 	end
 	if not variant then
-		return "Choose Grunt, Runner, Brute, or Queen Ghoul."
+		return "Choose Grunt, Runner, Brute, Angel Fly, Island Whale, or Queen Ghoul."
 	end
 	for _ = 1, amount do
 		local lateral = rng:NextNumber(-SWARM_WIDTH / 2, SWARM_WIDTH / 2)
@@ -457,6 +461,10 @@ MatchAdmin.Register("SpawnEnemy", function(_, name, amount)
 end)
 
 local function spawnWave(wave, round)
+	if wave == MINI_BOSS_WAVE and state == "Playing" and round == roundSerial then
+		local health = scaledHealth(MINI_BOSS.Health, wave, difficulty.Health)
+		track(spawnSwarmEnemy(1, 0, 0, MINI_BOSS, health))
+	end
 	local count = math.ceil((24 + (wave - 1) * 8) * difficulty.Count)
 	local index = 1
 	while index <= count and state == "Playing" and round == roundSerial do
