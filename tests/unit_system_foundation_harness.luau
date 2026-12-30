@@ -44,3 +44,32 @@ for index, attack in ipairs(existing.Attacks) do
 		assert(sukuna.Attacks[index][key] == attack[key])
 	end
 end
+
+local pool = require("../shared/UnitSystem/SummonPool")
+local factory = require("../shared/UnitSystem/UnitFactory")
+local config = require("../Whole Game/Lobby/ServerScriptService/LobbyUnitServer/Config")
+local ranks = config.RarityRank
+local limits = config.StudioPityLimits
+local entries = { { Definition = sukuna, Weight = 1 } }
+local odds = pool.Odds(entries, ranks)
+assert(#odds == 1 and odds[1].Rarity == "Mythic" and odds[1].Chance == 100)
+local pity = { Legendary = 99, Mythic = 999, Omega = 4999 }
+local picked, updated = pool.Roll(entries, ranks, limits, pity, function() return 0 end)
+assert(picked == sukuna and updated.Legendary == 0 and updated.Mythic == 0 and updated.Omega == 4999)
+assert(pity.Legendary == 99 and pity.Mythic == 999 and pity.Omega == 4999)
+local unit = factory.Create(picked, config, "unique", 100, function() return 0 end)
+assert(unit.UnitId == "Sukuna" and unit.Rarity == "Mythic" and unit.PurchaseCost == 100)
+assert(unit.Stats.Damage == 50 and unit.Stats.Range == 18 and unit.Stats.SPA == 6)
+local common = { Id = "Example", Name = "Example", Rarity = "Common", BaseStats = { Damage = 10, Range = 15, SPA = 4 } }
+local omega = { Id = "ExampleOmega", Name = "Example Omega", Rarity = "Omega", BaseStats = { Damage = 20, Range = 16, SPA = 3 } }
+local varied = { { Definition = common, Weight = 99 }, { Definition = omega, Weight = 1 } }
+local normal = pool.Odds(varied, ranks)
+assert(#normal == 2 and normal[1].Chance == 99 and normal[2].Chance == 1)
+local selected = pool.Roll(varied, ranks, limits, { Legendary = 0, Mythic = 0, Omega = 4999 }, function() return 0 end)
+assert(selected == omega)
+local normalPick, nextPity = pool.Roll(varied, ranks, limits, { Legendary = 0, Mythic = 0, Omega = 0 }, function() return 0 end)
+assert(normalPick == common and nextPity.Legendary == 1 and nextPity.Mythic == 1 and nextPity.Omega == 1)
+local different = factory.Create(common, config, "other", 0, function() return 0 end)
+assert(different.Stats.Damage == 10 and different.Stats.Range == 15 and different.Stats.SPA == 4)
+assert(not pcall(pool.Roll, {}, ranks, limits, pity, function() return 0 end))
+assert(not pcall(pool.Roll, entries, ranks, limits, pity, function() return 1 end))

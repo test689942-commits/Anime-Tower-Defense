@@ -10,6 +10,7 @@ local definitions = {
 		CombatHandler = "Sukuna",
 		AnimationFolder = "Sukuna's Anims",
 		PlacementCost = 800,
+		FinalBaseRange = 30,
 		BaseStats = { Damage = 50, Range = 18, SPA = 6 },
 		Upgrades = {
 			{ Cost = 600, Damage = 75, Range = 20, SPA = 6, AttackIndex = 1 },
