@@ -12,23 +12,24 @@ local function optional(parent, name, class)
 	local found
 	for _, child in ipairs(parent:GetChildren()) do
 		if child.Name == name then
-			assert(not found, "Duplicate " .. name .. "; no changes made.")
+			assert(not found, "Duplicate " .. parent:GetFullName() .. "." .. name .. "; no changes made.")
 			found = child
 		end
 	end
-	assert(not found or found:IsA(class), "Unexpected " .. name .. "; no changes made.")
+	assert(not found or found:IsA(class), "Unexpected " .. parent:GetFullName() .. "." .. name .. " (expected " .. class .. ", got " .. (found and found.ClassName or "missing") .. "); no changes made.")
 	return found
 end
 local function one(parent, name, class)
 	local object = optional(parent, name, class)
-	assert(object, "Missing " .. name .. "; no changes made.")
+	assert(object, "Missing " .. parent:GetFullName() .. "." .. name .. "; no changes made.")
 	return object
 end
 local assets = one(ReplicatedStorage, "Assets", "Folder")
 local models = one(assets, "Models", "Folder")
 local enemies = one(models, "Enemies", "Folder")
 local whale = one(enemies, "Island Whale", "Model")
-one(whale, "HumanoidRootPart", "BasePart")
+local root = optional(whale, "HumanoidRootPart", "BasePart") or optional(whale, "RootPart", "BasePart")
+assert(root, "Island Whale needs HumanoidRootPart or RootPart; no changes made.")
 assert(whale:FindFirstChildOfClass("Humanoid"), "Island Whale needs a Humanoid; no changes made.")
 local animations = one(assets, "Animations", "Folder")
 local enemyAnimations = one(animations, "Enemies", "Folder")
@@ -41,7 +42,11 @@ local cmdr = one(utils, "Cmdr", "ModuleScript")
 local builtins = one(cmdr, "BuiltInCommands", "Folder")
 local admin = one(builtins, "Admin", "Folder")
 local playerScripts = one(StarterPlayer, "StarterPlayerScripts", "StarterPlayerScripts")
+local starterGui = game:GetService("StarterGui")
+local frames = one(starterGui, "Frames", "ScreenGui")
+local coordinator = one(frames, "GameUnitCoordinator", "LocalScript")
 local scripts = {
+	healthbars = one(coordinator, "EnemyHealthBars", "ModuleScript"),
 	spawner = one(ServerScriptService, "EnemySpawner", "Script"),
 	movement = one(playerScripts, "EnemyMovement", "LocalScript"),
 	command = one(admin, "gameSpawnEnemy", "ModuleScript"),
@@ -151,6 +156,7 @@ local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, heal
 	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
 	prepareEnemy(model)
+	model.Name = variant.Name
 ]==], after = [==[--// Swarm Spawning \\--
 
 local swarmTemplate = enemies:WaitForChild(SWARM.Name)
@@ -162,10 +168,38 @@ local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, heal
 	local pathRoute = routes[pathIndex]
 	local template = variant.Name == "Island Whale" and whaleTemplate or (variant.IsAir and angelTemplate or swarmTemplate)
 	local model = template:Clone()
-	local root = model:WaitForChild("HumanoidRootPart")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root and variant.Name == "Island Whale" then
+		root = model:FindFirstChild("RootPart")
+		if root and root:IsA("BasePart") then
+			root.Name = "HumanoidRootPart"
+		end
+	end
+	root = root or model:WaitForChild("HumanoidRootPart")
 	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
 	prepareEnemy(model)
+	model.Name = variant.Name
+]==] },
+	{ target = "spawner", before = [==[		local animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local old = head:FindFirstChild("enemyBar")
+		if old then
+			old:Destroy()
+]==], after = [==[		local animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local head = model:FindFirstChild("Head")
+	if not head and model.Name == "Island Whale" then
+		head = model:FindFirstChild("HumanoidRootPart")
+	end
+	if head and head:IsA("BasePart") then
+		local old = head:FindFirstChild("enemyBar")
+		if old then
+			old:Destroy()
 ]==] },
 	{ target = "movement", before = [==[				end
 			end
@@ -184,6 +218,30 @@ local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, heal
 		task.spawn(function()
 			local group = enemies:WaitForChild(name, 15)
 			if not group then
+				return
+]==] },
+	{ target = "healthbars", before = [==[		local entry = { Connections = {} }
+		entries[model] = entry
+		task.spawn(function()
+			local humanoid = model:WaitForChild("Humanoid", 10)
+			local head = model:WaitForChild("Head", 10)
+			local bar = head and head:WaitForChild("enemyBar", 10)
+			local holder = bar and bar:WaitForChild("Holder", 10)
+			if entries[model] ~= entry or model.Parent ~= enemies or not humanoid or not humanoid:IsA("Humanoid") or not holder then
+				return
+]==], after = [==[		local entry = { Connections = {} }
+		entries[model] = entry
+		task.spawn(function()
+			local humanoid = model:WaitForChild("Humanoid", 10)
+			local head
+			if model.Name == "Island Whale" then
+				head = model:WaitForChild("HumanoidRootPart", 10)
+			else
+				head = model:WaitForChild("Head", 10)
+			end
+			local bar = head and head:WaitForChild("enemyBar", 10)
+			local holder = bar and bar:WaitForChild("Holder", 10)
+			if entries[model] ~= entry or model.Parent ~= enemies or not humanoid or not humanoid:IsA("Humanoid") or not holder then
 				return
 ]==] },
 	{ target = "command", before = [==[

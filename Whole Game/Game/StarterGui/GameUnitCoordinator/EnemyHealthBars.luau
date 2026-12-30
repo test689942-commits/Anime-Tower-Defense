@@ -57,7 +57,12 @@ function EnemyHealthBars.Start()
 		entries[model] = entry
 		task.spawn(function()
 			local humanoid = model:WaitForChild("Humanoid", 10)
-			local head = model:WaitForChild("Head", 10)
+			local head
+			if model.Name == "Island Whale" then
+				head = model:WaitForChild("HumanoidRootPart", 10)
+			else
+				head = model:WaitForChild("Head", 10)
+			end
 			local bar = head and head:WaitForChild("enemyBar", 10)
 			local holder = bar and bar:WaitForChild("Holder", 10)
 			if entries[model] ~= entry or model.Parent ~= enemies or not humanoid or not humanoid:IsA("Humanoid") or not holder then

@@ -5,9 +5,9 @@ import sys
 import tempfile
 root = Path(__file__).resolve().parents[1]
 installer = (root / 'tools/StudioLayout.command.lua').read_text()
-files = {'spawner':'Whole Game/Game/ServerScriptService/EnemySpawner.legacy.luau', 'movement':'Whole Game/Game/StarterPlayerScripts/EnemyMovement.local.luau', 'command':'Whole Game/Game/ReplicatedStorage/Utils/Cmdr/BuiltInCommands/Admin/gameSpawnEnemy.luau'}
+files = {'healthbars':'Whole Game/Game/StarterGui/GameUnitCoordinator/EnemyHealthBars.luau', 'spawner':'Whole Game/Game/ServerScriptService/EnemySpawner.legacy.luau', 'movement':'Whole Game/Game/StarterPlayerScripts/EnemyMovement.local.luau', 'command':'Whole Game/Game/ReplicatedStorage/Utils/Cmdr/BuiltInCommands/Admin/gameSpawnEnemy.luau'}
 edits = re.findall(r'\{ target = "(.*?)", before = \[==\[(.*?)\]==\], after = \[==\[(.*?)\]==\] \}', installer, re.S)
-assert len(edits) == 7
+assert len(edits) == 9
 olds, news = {}, {}
 for name, path in files.items():
     news[name] = (root / path).read_text()
@@ -33,7 +33,7 @@ exe = sys.argv[1] if len(sys.argv) > 1 else 'luau'
 harness = (root / 'tests/island_whale_installer_harness.luau').read_text()
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / 'test.luau'
-    for case in ('old', 'installed', 'custom', 'conflict', 'duplicate', 'foreign', 'missing', 'playing'):
+    for case in ('old', 'installed', 'custom', 'rootpart', 'conflict', 'duplicate', 'foreign', 'missing', 'playing'):
         path.write_text(prefix + 'CASE="' + case + '"\n' + harness)
         subprocess.run([exe, str(path)], check=True)
 print('Island Whale installer is preflighted, incremental and repeatable')

@@ -206,6 +206,9 @@ local function prepareEnemy(model)
 		animator.Parent = humanoid
 	end
 	local head = model:FindFirstChild("Head")
+	if not head and model.Name == "Island Whale" then
+		head = model:FindFirstChild("HumanoidRootPart")
+	end
 	if head and head:IsA("BasePart") then
 		local old = head:FindFirstChild("enemyBar")
 		if old then
@@ -271,7 +274,14 @@ local function spawnSwarmEnemy(pathIndex, lateral, distanceOffset, variant, heal
 	local pathRoute = routes[pathIndex]
 	local template = variant.Name == "Island Whale" and whaleTemplate or (variant.IsAir and angelTemplate or swarmTemplate)
 	local model = template:Clone()
-	local root = model:WaitForChild("HumanoidRootPart")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root and variant.Name == "Island Whale" then
+		root = model:FindFirstChild("RootPart")
+		if root and root:IsA("BasePart") then
+			root.Name = "HumanoidRootPart"
+		end
+	end
+	root = root or model:WaitForChild("HumanoidRootPart")
 	local rootHeight = getRootHeight(model, root) + (variant.IsAir and AIR_HEIGHT or 0)
 
 	prepareEnemy(model)

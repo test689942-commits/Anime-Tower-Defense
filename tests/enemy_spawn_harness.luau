@@ -3,9 +3,11 @@ local created
 local function template(kind)
 	return {Clone=function()
 		local humanoid={Health=100,MaxHealth=100}
-		local root={}
+		local root={Name=kind == "whale" and "RootPart" or "HumanoidRootPart"}
+		function root:IsA(class) return class == "BasePart" end
 		local model={attrs={},Name="Enemie",humanoid=humanoid,root=root,templateKind=kind}
-		function model:WaitForChild(name) assert(name=="HumanoidRootPart"); return root end
+		function model:WaitForChild(name) assert(name==root.Name); return root end
+		function model:FindFirstChild(name) return name == root.Name and root or nil end
 		function model:FindFirstChildOfClass(name) assert(name=="Humanoid"); return humanoid end
 		function model:SetAttribute(name,value) self.attrs[name]=value end
 		setmetatable(model,{__newindex=function(self,key,value)
@@ -31,6 +33,6 @@ assert(fly.attrs.EnemyType=="Air" and fly.attrs.RootHeight==6 and fly.attrs.Enem
 local queen=boss(5360);assert(queen.attrs.MatchEnemyHealth==5360 and queen.humanoid.Health==5360 and queen.attrs.EnemyType=="Ground" and queen.attrs.EnemyAnimationGroup=="Boss")
 
 local whale=swarm(1,0,0,{Name="Island Whale",Speed=3,IsAir=true,AnimationGroup="Mini Bosses"},2208)
-assert(whale.templateKind=="whale" and whale.Name=="Island Whale")
+assert(whale.templateKind=="whale" and whale.Name=="Island Whale" and whale.root.Name == "HumanoidRootPart")
 assert(whale.attrs.EnemyType=="Air" and whale.attrs.RootHeight==6 and whale.attrs.EnemyAnimationGroup=="Mini Bosses")
 assert(whale.humanoid.Health==2208 and whale.attrs.MatchEnemyHealth==2208 and whale.attrs.Speed==3)

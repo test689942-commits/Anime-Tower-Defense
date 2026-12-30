@@ -13,6 +13,7 @@ local function object(class, name, parent, source)
 end
 function methods:IsA(class) return self.ClassName == class or (class == "BasePart" and self.ClassName == "Part") end
 function methods:GetChildren() return self.children end
+function methods:GetFullName() return self.Name end
 function methods:FindFirstChildOfClass(class)
 	for _, child in ipairs(self.children) do if child:IsA(class) then return child end end
 end
@@ -24,7 +25,7 @@ local models = object("Folder", "Models", assets)
 local enemies = object("Folder", "Enemies", models)
 if CASE ~= "missing" then
 	local whale = object("Model", "Island Whale", enemies)
-	object("Part", "HumanoidRootPart", whale)
+	object("Part", CASE == "rootpart" and "RootPart" or "HumanoidRootPart", whale)
 	object("Humanoid", "Humanoid", whale)
 end
 local animations = object("Folder", "Animations", assets)
@@ -39,8 +40,12 @@ local cmdr = object("ModuleScript", "Cmdr", utils)
 local builtins = object("Folder", "BuiltInCommands", cmdr)
 local admin = object("Folder", "Admin", builtins)
 local playerScripts = object("StarterPlayerScripts", "StarterPlayerScripts", starter)
+local starterGui = object("StarterGui", "StarterGui")
+local frames = object("ScreenGui", "Frames", starterGui)
+local coordinator = object("LocalScript", "GameUnitCoordinator", frames)
 local inputs = CASE == "installed" and NEWS or OLDS
 local scripts = {
+	healthbars = object("ModuleScript", "EnemyHealthBars", coordinator, inputs.healthbars),
 	spawner = object("Script", "EnemySpawner", server, inputs.spawner),
 	movement = object("LocalScript", "EnemyMovement", playerScripts, inputs.movement),
 	command = object("ModuleScript", "gameSpawnEnemy", admin, inputs.command),
@@ -54,10 +59,11 @@ local env = setmetatable({game = { GetService = function(_, name)
 	if name == "ReplicatedStorage" then return storage end
 	if name == "ServerScriptService" then return server end
 	if name == "StarterPlayer" then return starter end
+	if name == "StarterGui" then return starterGui end
 	error(name)
 end }, Instance = {new = function(class) return object(class, class) end}, print = function() end}, {__index = getfenv()})
 local run = assert(loadstring(INSTALLER)); setfenv(run, env)
-if CASE == "old" or CASE == "installed" or CASE == "custom" then
+if CASE == "old" or CASE == "installed" or CASE == "custom" or CASE == "rootpart" then
 	run()
 	for name, value in pairs(scripts) do assert(value.Source == (CASE == "custom" and "-- other changes\n" or "") .. NEWS[name], name) end
 	run()
