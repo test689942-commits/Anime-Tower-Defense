@@ -1,0 +1,7 @@
+# Lobby integration draft — do not install
+
+This directory is work in progress, not a Studio installer. The proposed changes adapt the repository's lobby snapshot to use the shared catalog and staged summon transaction. They include Sukuna-only summoning, catalog-based stat grants, removal of validated saved Temp Units, model-aware previews and follower IDs. The server draft is covered by a mocked single-player summon/equip/admin test; this is not a Roblox integration or persistence test.
+
+The repository's `LobbyPartyServer` snapshot teleports with a launch ID but does not write the MemoryStore handoff record that `Game/ServerScriptService/MatchHandoff` expects. The currently working Studio sources may differ. Do not replace the Studio lobby scripts with these draft copies: that could remove working handoff, reward, or other changes. Rebase each intended change onto the current Studio source after obtaining it, preserving existing functionality, then prepare one guarded incremental Edit-mode installer.
+
+The draft is not complete: summon reveal still references the old temporary model, match placement and combat still have Sukuna-specific handling, and end-to-end lobby-to-match and migrated profile behavior have not been tested in Studio. The migration is destructive by request and must not be deployed until the replacement path is ready and persistence is tested. The game PlayerList is unrelated and must be preserved.
